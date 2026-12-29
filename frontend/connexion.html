@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Connexion | TaskFlow</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="icon" href="logo/logo.jpg" type="image/svg+xml">
+   <link rel="manifest" href="/mon-app/frontend/manifest.json">
+<meta name="theme-color" content="#1a3a6b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="/mon-app/frontend/logo/logo.jpg">
+</head>
+
+<body class="page-auth">
+    <main>
+        <p class="marque"><img src="logo/logo.jpg" alt="" width="48" height="48"> TaskFlow</p>
+        <h1>Se connecter</h1>
+
+        <form id="f">
+            <label>Email
+                <input id="email" name="email" type="email" autocomplete="email" required>
+            </label>
+            <label>Mot de passe
+                <input id="mot_de_passe" name="mdp" type="password" autocomplete="current-password" required>
+            </label>
+            <button id="btn" type="submit">Se connecter</button>
+        </form>
+
+        <p>Pas encore de compte ? <a href="inscription.html">S'inscrire</a></p>
+        <p id="message" role="alert"></p>
+    </main>
+
+    <script>
+        const form = document.getElementById('f');
+        const msg  = document.getElementById('message');
+
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+
+            const email = document.getElementById('email').value.trim();
+            const mdp   = document.getElementById('mot_de_passe').value;
+
+            const btn = document.getElementById('btn');
+            btn.disabled = true;
+            msg.textContent = '';
+            msg.style.color = '';
+
+            try {
+                const reponse = await fetch('http://localhost/mon-app/backend/api/connexion.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, mot_de_passe: mdp }),
+                    credentials: 'include'
+                });
+
+                const donnees = await reponse.json();
+
+                if (!reponse.ok || !donnees.succes) {
+                    msg.textContent = donnees.erreur || 'Erreur inconnue';
+                    msg.style.color = 'red';
+                    return;
+                }
+
+                window.location.href = 'accueil.html';
+
+            } catch (err) {
+                msg.textContent = 'Erreur réseau';
+                msg.style.color = 'red';
+                console.error(err);
+
+            } finally {
+                btn.disabled = false;
+            }
+        });
+    </script>
+</body>
+
+</html>

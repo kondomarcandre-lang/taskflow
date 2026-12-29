@@ -1,0 +1,12 @@
+{
+    "require": {
+        "minishlink/web-push": "^11.0",
+        "vlucas/phpdotenv": "^5.8",
+        "guzzlehttp/guzzle": "^8.9"
+    },
+    "config": {
+        "allow-plugins": {
+            "php-http/discovery": true
+        }
+    }
+}

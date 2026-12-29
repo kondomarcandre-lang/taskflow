@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Mes tâches | TaskFlow</title>
+    <link rel="stylesheet" href="css/accueil.css">
+    <link rel="icon" href="logo/logo.jpg">
+    <link rel="manifest" href="/mon-app/frontend/manifest.json">
+    <meta name="theme-color" content="#1a3a6b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="apple-touch-icon" href="/mon-app/frontend/logo/logo.jpg">
+</head>
+
+<body>
+    <div class="app">
+
+        <header class="topbar">
+            <div class="brand">
+                <img src="logo/logo.jpg" alt="" width="42" height="42">
+                <div class="brand-text">
+                    <h1>TaskFlow</h1>
+                    <p>Mon espace tâches</p>
+                </div>
+            </div>
+
+            <div class="user-zone">
+                <span class="hello">Bonjour</span>
+                <strong id="utilisateur">...</strong>
+            </div>
+        </header>
+
+        <main class="container">
+
+            <div class="date-row">
+                <div class="date">
+                    <span class="date-icon">📅</span>
+                    <span id="date-jour"></span>
+                </div>
+
+                <div class="actions">
+                    <button id="notif" type="button" class="btn-icon" aria-label="Activer les rappels">🔔</button>
+                    <button id="quitter" type="button" class="btn-primary">Se déconnecter</button>
+                </div>
+            </div>
+
+            <section class="hero-card">
+                <span class="hero-pill">✦ UN JOUR À LA FOIS</span>
+                <h2>Tout commence par une petite tâche.</h2>
+                <p>Note ce qui compte, avance à ton rythme et ne laisse rien passer.</p>
+            </section>
+
+            <section class="stats">
+                <div class="stat-card stat-todo">
+                    <div class="stat-icon">○</div>
+                    <div class="stat-content">
+                        <strong id="stat-todo">0</strong>
+                        <span>À faire</span>
+                    </div>
+                </div>
+
+                <div class="stat-card stat-done">
+                    <div class="stat-icon">✓</div>
+                    <div class="stat-content">
+                        <strong id="stat-done">0</strong>
+                        <span>Terminées</span>
+                    </div>
+                </div>
+
+                <div class="stat-card stat-total">
+                    <div class="stat-icon">◷</div>
+                    <div class="stat-content">
+                        <strong id="stat-total">0</strong>
+                        <span>Total</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="add-card">
+                <form id="f">
+                    <input id="titre" placeholder="Nouvelle tâche..." maxlength="150" required>
+
+                    <div class="form-row">
+                        <select id="priorite" aria-label="Urgence">
+                            <option value="urgent">🔴 Urgent</option>
+                            <option value="normal" selected>🟠 Normal</option>
+                            <option value="pas_urgent">🟢 Pas urgent</option>
+                        </select>
+
+                        <button type="submit" class="btn-primary">+ Nouvelle tâche</button>
+                    </div>
+                </form>
+            </section>
+
+            <p id="message" role="alert"></p>
+
+            <section class="tasks-section">
+                <div class="section-head">
+                    <div>
+                        <h2>Mes tâches</h2>
+                        <p class="subtitle">Un aperçu de tout ce que tu as prévu.</p>
+                    </div>
+                </div>
+
+                <div class="filters">
+                    <button type="button" class="filter-btn active" data-filter="all">Toutes</button>
+                    <button type="button" class="filter-btn" data-filter="todo">À faire</button>
+                    <button type="button" class="filter-btn" data-filter="done">Terminées</button>
+                </div>
+
+                <p id="vide" hidden class="empty">Aucune tâche pour le moment.</p>
+                <ul id="liste"></ul>
+            </section>
+        </main>
+
+        <footer class="pied">
+            <p>© 2026 TaskFlow — Tous droits réservés · Kondo Koko Marc André</p>
+        </footer>
+    </div>
+
+    <template id="tpl-tache">
+        <li class="tache">
+            <div class="tache-main">
+                <label class="check">
+                    <input class="fait" type="checkbox" aria-label="Marquer comme faite">
+                    <span class="checkmark"></span>
+                </label>
+
+                <div class="tache-info">
+                    <span class="titre"></span>
+                    <span class="badge"></span>
+                </div>
+
+                <button class="supprimer" type="button" aria-label="Supprimer">✕</button>
+            </div>
+
+            <ul class="notes"></ul>
+
+            <form class="form-note">
+                <input class="note-input" placeholder="Ajouter un commentaire…" maxlength="300" required>
+                <button type="submit" class="btn-small">+</button>
+            </form>
+        </li>
+    </template>
+
+    <script>
+        const form = document.getElementById('f');
+        const titre = document.getElementById('titre');
+        const priorite = document.getElementById('priorite');
+        const vide = document.getElementById('vide');
+        const liste = document.getElementById('liste');
+        const msg_err = document.getElementById('message');
+        const tpl = document.getElementById('tpl-tache');
+        const notifBtn = document.getElementById('notif');
+
+        const statTotal = document.getElementById('stat-total');
+        const statTodo = document.getElementById('stat-todo');
+        const statDone = document.getElementById('stat-done');
+
+        const API = 'http://localhost/mon-app/backend/api/taches.php';
+        const NOTES_API = 'http://localhost/mon-app/backend/api/notes.php';
+        const MOI_API = 'http://localhost/mon-app/backend/api/moi.php';
+        const OUT_API = 'http://localhost/mon-app/backend/api/deconnexion.php';
+
+        const PRIORITES = {
+            urgent: { emoji: '🔴 Urgent' },
+            normal: { emoji: '🟠 Normal' },
+            pas_urgent: { emoji: '🟢 Pas urgent' }
+        };
+
+        const VAPID_PUBLIC_KEY = 'BAN07yvoTZ5sKjTXZ3__UCRXOMpLMrhAB0ElWh3CiR9Kbxy42XGEFYNnQ29Ze5Bxa_YnsDOK1FgIDwKhILhsxVM';
+
+        let toutesLesTaches = [];
+        let filtreActif = 'all';
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = '='.repeat((4 - base64String.length % 4) % 4);
+            const base64 = (base64String + padding)
+                .replace(/-/g, '+')
+                .replace(/_/g, '/');
+
+            const rawData = window.atob(base64);
+            const outputArray = new Uint8Array(rawData.length);
+
+            for (let i = 0; i < rawData.length; ++i) {
+                outputArray[i] = rawData.charCodeAt(i);
+            }
+            return outputArray;
+        }
+
+        function afficherErreur(message) {
+            msg_err.textContent = message;
+            msg_err.style.color = '#c62828';
+        }
+
+        function effacerErreur() {
+            msg_err.textContent = '';
+            msg_err.style.color = '';
+        }
+
+        function afficherDate() {
+            const d = new Date();
+            const jours = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+            const mois = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+            document.getElementById('date-jour').textContent =
+                `${jours[d.getDay()]} ${d.getDate()} ${mois[d.getMonth()]}`;
+        }
+
+        function majBoutonNotif() {
+            if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+                notifBtn.hidden = true;
+                return;
+            }
+            notifBtn.hidden = Notification.permission === 'granted';
+        }
+
+        async function abonnerPush() {
+            if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+                afficherErreur('Push non supporté');
+                return;
+            }
+
+            try {
+                const permission = await Notification.requestPermission();
+                if (permission !== 'granted') return;
+
+                const registration = await navigator.serviceWorker.register('/mon-app/frontend/sw.js');
+                await navigator.serviceWorker.ready;
+
+                let subscription = await registration.pushManager.getSubscription();
+
+                if (!subscription) {
+                    subscription = await registration.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+                    });
+                }
+
+                const reponse = await fetch('http://localhost/mon-app/backend/api/save_subscription.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(subscription.toJSON()),
+                    credentials: 'include'
+                });
+
+                const donnees = await reponse.json();
+
+                if (donnees.erreur) {
+                    afficherErreur(donnees.erreur);
+                    return;
+                }
+
+                notifBtn.hidden = true;
+
+            } catch (err) {
+                afficherErreur('Erreur notifications : ' + err.message);
+                console.error(err);
+            }
+        }
+
+        notifBtn.addEventListener('click', abonnerPush);
+
+        async function afficherUtilisateur() {
+            try {
+                const reponse = await fetch(MOI_API, {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+                const donnees = await reponse.json();
+
+                if (donnees.erreur) {
+                    window.location.href = 'connexion.html';
+                    return;
+                }
+
+                document.getElementById('utilisateur').textContent = donnees.nom;
+
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            effacerErreur();
+
+            const valeur = titre.value.trim();
+            if (!valeur) return;
+
+            try {
+                const reponse = await fetch(API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        titre_tache: valeur,
+                        priority: priorite.value
+                    }),
+                    credentials: 'include'
+                });
+
+                const donnees = await reponse.json();
+
+                if (donnees.erreur) {
+                    afficherErreur(donnees.erreur);
+                    return;
+                }
+
+                titre.value = '';
+                priorite.value = 'normal';
+                await afficherTaches();
+
+            } catch (err) {
+                afficherErreur('Erreur réseau');
+                console.error(err);
+            }
+        });
+
+        async function afficherTaches() {
+            try {
+                const reponse = await fetch(API, {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+
+                const taches = await reponse.json();
+
+                if (taches.erreur) {
+                    afficherErreur(taches.erreur);
+                    return;
+                }
+
+                toutesLesTaches = taches;
+                appliquerFiltre();
+                majStats(taches);
+
+            } catch (err) {
+                afficherErreur('Erreur réseau');
+                console.error(err);
+            }
+        }
+
+        function majStats(taches) {
+            const total = taches.length;
+            const done = taches.filter(t => Number(t.fait) === 1).length;
+            const todo = total - done;
+
+            statTotal.textContent = total;
+            statTodo.textContent = todo;
+            statDone.textContent = done;
+        }
+
+        function appliquerFiltre() {
+            let taches = toutesLesTaches;
+
+            if (filtreActif === 'todo') {
+                taches = taches.filter(t => Number(t.fait) === 0);
+            } else if (filtreActif === 'done') {
+                taches = taches.filter(t => Number(t.fait) === 1);
+            }
+
+            afficherListe(taches);
+        }
+
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                filtreActif = btn.dataset.filter;
+                appliquerFiltre();
+            });
+        });
+
+        function afficherListe(taches) {
+            liste.innerHTML = '';
+            vide.hidden = taches.length > 0;
+
+            taches.forEach(tache => {
+                const clone = tpl.content.cloneNode(true);
+
+                const li = clone.querySelector('li');
+                li.dataset.id = tache.id;
+                li.classList.add(`tache--${tache.priorite}`);
+
+                const fait = Number(tache.fait) === 1;
+                if (fait) li.classList.add('tache--fait');
+                clone.querySelector('.fait').checked = fait;
+
+                const prio = PRIORITES[tache.priorite] ?? PRIORITES.normal;
+                clone.querySelector('.badge').textContent = prio.emoji;
+                clone.querySelector('.titre').textContent = tache.titre;
+
+                liste.appendChild(clone);
+                chargerNotes(li, tache.id);
+            });
+        }
+
+        async function chargerNotes(li, tacheId) {
+            try {
+                const reponse = await fetch(`${NOTES_API}?tache_id=${tacheId}`, {
+                    method: 'GET',
+                    credentials: 'include'
+                });
+
+                const notes = await reponse.json();
+                if (!Array.isArray(notes)) return;
+
+                const ul = li.querySelector('.notes');
+                ul.innerHTML = '';
+
+                notes.forEach(note => {
+                    const item = document.createElement('li');
+                    item.className = 'note';
+                    item.dataset.id = note.id;
+                    item.textContent = note.contenu;
+                    ul.appendChild(item);
+                });
+
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        liste.addEventListener('change', async (e) => {
+            const checkbox = e.target.closest('.fait');
+            if (!checkbox) return;
+
+            const li = checkbox.closest('li[data-id]');
+            if (!li) return;
+
+            effacerErreur();
+
+            const id = li.dataset.id;
+            const fait = checkbox.checked;
+
+            try {
+                const reponse = await fetch(`${API}?id=${id}`, {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ fait }),
+                    credentials: 'include'
+                });
+
+                const donnees = await reponse.json();
+
+                if (donnees.erreur) {
+                    checkbox.checked = !fait;
+                    afficherErreur(donnees.erreur);
+                    return;
+                }
+
+                await afficherTaches();
+
+            } catch (err) {
+                checkbox.checked = !fait;
+                afficherErreur('Erreur réseau');
+                console.error(err);
+            }
+        });
+
+        liste.addEventListener('click', async (e) => {
+            const btn = e.target.closest('.supprimer');
+            if (!btn) return;
+
+            const li = btn.closest('li[data-id]');
+            if (!li) return;
+
+            const id = li.dataset.id;
+
+            try {
+                const reponse = await fetch(`${API}?id=${id}`, {
+                    method: 'DELETE',
+                    credentials: 'include'
+                });
+
+                const donnees = await reponse.json();
+
+                if (donnees.erreur) {
+                    afficherErreur(donnees.erreur);
+                    return;
+                }
+
+                li.remove();
+                vide.hidden = liste.children.length > 0;
+
+                await afficherTaches();
+
+            } catch (err) {
+                afficherErreur('Erreur réseau');
+                console.error(err);
+            }
+        });
+
+        liste.addEventListener('submit', async (e) => {
+            if (!e.target.matches('.form-note')) return;
+
+            e.preventDefault();
+            effacerErreur();
+
+            const formNote = e.target;
+            const li = formNote.closest('li[data-id]');
+            const input = formNote.querySelector('.note-input');
+            const contenu = input.value.trim();
+
+            if (!li || !contenu) return;
+
+            const tacheId = li.dataset.id;
+
+            try {
+                const reponse = await fetch(NOTES_API, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        tache_id: Number(tacheId),
+                        contenu
+                    }),
+                    credentials: 'include'
+                });
+
+                const donnees = await reponse.json();
+
+                if (donnees.erreur) {
+                    afficherErreur(donnees.erreur);
+                    return;
+                }
+
+                const ul = li.querySelector('.notes');
+                const item = document.createElement('li');
+                item.className = 'note';
+                item.dataset.id = donnees.id ?? '';
+                item.textContent = contenu;
+                ul.appendChild(item);
+
+                input.value = '';
+
+            } catch (err) {
+                afficherErreur('Erreur réseau');
+                console.error(err);
+            }
+        });
+
+        document.getElementById('quitter').addEventListener('click', async () => {
+            try {
+                await fetch(OUT_API, {
+                    method: 'POST',
+                    credentials: 'include'
+                });
+            } catch (err) {
+                console.error(err);
+            }
+            window.location.href = 'connexion.html';
+        });
+
+        afficherDate();
+        majBoutonNotif();
+        afficherUtilisateur();
+        afficherTaches();
+    </script>
+</body>
+
+</html>

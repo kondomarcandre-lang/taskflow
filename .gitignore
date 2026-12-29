@@ -1,0 +1,15 @@
+# Dépendances
+/vendor/
+
+# Secrets
+.env
+
+# Logs / cache
+*.log
+.DS_Store
+Thumbs.db
+/tmp/
+
+# Config locale XAMPP
+*.bat
+*.ini
